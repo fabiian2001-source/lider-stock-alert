@@ -4,50 +4,56 @@ import json
 
 TOKEN = os.getenv("TELEGRAM_TOKEN")
 CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
-URL = "https://www.lider.cl/ip/Pack-Set-Mini-Marley-Mug-Amarillo-Caf-Instant-neo-Wake-Up-Live-100g-890-g/00780461048094"
+
+PRODUCTOS = [
+    {
+        "nombre": "Pack Set Mini Marley Mug Amarillo + Café",
+        "url": "https://www.lider.cl/ip/Pack-Set-Mini-Marley-Mug-Amarillo-Caf-Instant-neo-Wake-Up-Live-100g-890-g/00780461048094"
+    },
+    {
+        "nombre": "Café Instantáneo neo Nescafé Fina Selección 200g + Taza",
+        "url": "https://www.lider.cl/ip/Caf-Instant-neo-Nescaf-Fina-Selecci-n-200-gr-Taza-en-Caja-200-g/00844529198621"
+    }
+]
 
 def enviar(mensaje):
     requests.post(
         f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-        data={
-            "chat_id": CHAT_ID,
-            "text": mensaje,
-            "parse_mode": "Markdown"
-        }
+        data={"chat_id": CHAT_ID, "text": mensaje, "parse_mode": "Markdown"}
     )
 
 def main():
     try:
-        headers = {
-            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-            "Accept-Language": "es-CL,es;q=0.9"
-        }
-        r = requests.get(URL, headers=headers, timeout=30)
-        texto = r.text.lower()
+        with open("estado.json", "r") as f:
+            estado = json.load(f)
+    except:
+        estado = {}
 
-        en_stock = "agotado" not in texto and r.status_code == 200
+    headers = {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Accept-Language": "es-CL,es;q=0.9"
+    }
+
+    for producto in PRODUCTOS:
+        url = producto["url"]
+        nombre = producto["nombre"]
 
         try:
-            with open("estado.json", "r") as f:
-                anterior = json.load(f).get("stock", False)
+            r = requests.get(url, headers=headers, timeout=30)
+            texto = r.text.lower()
+            en_stock = "agotado" not in texto and r.status_code == 200
         except:
-            anterior = False
+            en_stock = False
+
+        anterior = estado.get(url, False)
 
         if en_stock and not anterior:
-            enviar(
-                "🟢 *¡Hay stock!*\n\n"
-                "Pack Set Mini Marley Mug Amarillo + Café Instantáneo neo Wake Up Live\n\n"
-                + URL
-            )
-            print("Alerta enviada")
-        else:
-            print(f"Stock: {en_stock} | Anterior: {anterior}")
+            enviar(f"🟢 *¡Hay stock!*\n\n{nombre}\n\n{url}")
 
-        with open("estado.json", "w") as f:
-            json.dump({"stock": en_stock}, f)
+        estado[url] = en_stock
 
-    except Exception as e:
-        print("Error:", str(e))
+    with open("estado.json", "w") as f:
+        json.dump(estado, f)
 
 if __name__ == "__main__":
     main()
