@@ -1,10 +1,12 @@
 name: Revisar Stock Lider
 
+permissions:
+  contents: write
+
 on:
   schedule:
     - cron: "*/5 * * * *"
   workflow_dispatch:
-
 jobs:
   check:
     runs-on: ubuntu-latest
